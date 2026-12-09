@@ -140,6 +140,40 @@ def test_panel_check_vcut_copper(tmp_path):
     assert errors and all(r["value"] < 0.4 for r in errors)
 
 
+def _spaced_panel(project: Path) -> None:
+    """Boards 3 mm apart with one 4 mm tab on each edge (the middle): routed gaps beside the tabs."""
+    panel = project / "panel.json"
+    preset = json.loads(panel.read_text(encoding="utf-8"))
+    preset["layout"].update({"hspace": "3mm", "vspace": "3mm"})
+    preset["tabs"] = {"type": "fixed", "hcount": 1, "vcount": 1, "hwidth": "4mm", "vwidth": "4mm"}
+    preset["framing"].update({"hspace": "3mm", "vspace": "3mm", "space": "3mm"})
+    panel.write_text(json.dumps(preset), encoding="utf-8")
+
+
+def test_panel_check_vcut_along_milled_edge(tmp_path):
+    project = copy_demo(tmp_path / "demo")
+    _spaced_panel(project)
+    # Copper 0.325 mm from the top edge (0.25 mm track), far from the tab (x 118 to 122): the V-cut runs along a
+    # milled edge there. A warning, not an error.
+    add_track(project / f"{BOARD}.kicad_pcb", 104.0, 100.45, 110.0, 100.45)
+    result = run_fab("panel", str(project))
+    assert result.returncode == 0, result.stderr[-3000:]
+    rules = _panel_rules(project)
+    assert not any(r["status"] == "error" for r in rules["vcut_copper"])
+    assert any(r["status"] == "warning" and "milled edge" in r["message"] for r in rules["vcut_copper"])
+
+
+def test_panel_check_vcut_copper_at_tab(tmp_path):
+    project = copy_demo(tmp_path / "demo")
+    _spaced_panel(project)
+    # The same distance at the tab: the blade cuts the material there.
+    add_track(project / f"{BOARD}.kicad_pcb", 117.0, 100.45, 123.0, 100.45)
+    result = run_fab("panel", str(project))
+    assert result.returncode != 0
+    errors = [r for r in _panel_rules(project)["vcut_copper"] if r["status"] == "error"]
+    assert errors and all(r["value"] < 0.4 for r in errors)
+
+
 def test_panel_check_ignore(tmp_path):
     project = copy_demo(tmp_path / "demo")
     add_track(project / f"{BOARD}.kicad_pcb", 106.0, 100.25, 134.0, 100.25)

@@ -196,6 +196,10 @@ V-cuts:
 * The panel check: lines are straight, horizontal or vertical, and cross the whole
   panel (no jump V-cut), max. 25 per axis, parallel lines >= 2 mm apart, copper
   >= 0.4 mm from the centre line (warning below 1.0 mm), board thickness >= 0.6 mm.
+* The 0.4 mm applies where the V-cut line has panel material on both sides (a tab,
+  a rail, boards side by side). Where the line runs along a milled board edge (a
+  routed gap beside a tab), the blade only bevels that edge: there copper needs
+  >= 0.2 mm as at a routed edge, with a warning below 0.4 mm.
 
 Panel for SMT assembly ("Panel by Customer"):
 
@@ -284,7 +288,7 @@ The `latest` tag and the `10.0.8` tag contain these versions:
 | Ubuntu | 26.04 LTS |
 | KiCad | 10.0.8 (PPA `kicad/kicad-10.0-releases`) |
 | Python | 3.14 (Ubuntu package) |
-| kicad-fab | 1.0.5 (this repository) |
+| kicad-fab | 1.0.6 (this repository) |
 | KiKit | 1.8.1 and later fixes from master, commit `2aa564ff6019560e18553b2c7d16c875fa417d63` |
 | PcbDraw | fork `slintak/PcbDraw`, commit `3dd07c63179172746e9f28facd8800814c2185a1` |
 | mistune | 2.0.5 |
@@ -301,8 +305,8 @@ The KiKit commit has fixes for KiCad 10 that are not in a KiKit release yet:
 * Tab fillets on curved and finely segmented board outlines, and faster panels.
 
 Image tags: `latest` (from the main branch), `<KiCad version>` (for example `10.0.8`)
-and `<KiCad version>-<kicad-fab version>` (for example `10.0.8-1.0.5`, from the tag
-`v1.0.5`). Use a version tag in CI if you want the same tools in every build.
+and `<KiCad version>-<kicad-fab version>` (for example `10.0.8-1.0.6`, from the tag
+`v1.0.6`). Use a version tag in CI if you want the same tools in every build.
 Each week, a CI job tries the newest KiCad 10 package and KiKit release and opens
 an issue if the tests fail.
 

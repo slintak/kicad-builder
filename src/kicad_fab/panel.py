@@ -447,12 +447,13 @@ def check_panel(project: Project, source, panel, preset: dict, copies: list, ass
         lines, texts = pcb.vcut_items(panel, layer, copies)
         vcut_lines = [pcb.segment_mm(item) for item in lines]
         measurements["vcut_texts"] = len(texts)
+    outline = board_outline(panel)
     if vcut_lines:
-        _check_vcuts(rules, vcut_lines, box, copper, measurements)
+        _check_vcuts(rules, vcut_lines, box, copper, measurements, outline)
 
     # Copper to the routed (milled) edge. The panel outline has no lines at the V-cuts,
     # so its boundary is the milled edge only.
-    boundary = board_outline(panel).boundary
+    boundary = outline.boundary
     distance = _min_distance(copper, boundary) if not boundary.is_empty else float("inf")
     measurements["copper_to_edge_mm"] = None if distance == float("inf") else round(distance, 4)
     if distance < COPPER_EDGE_MIN - TOL:
@@ -471,8 +472,7 @@ def check_panel(project: Project, source, panel, preset: dict, copies: list, ass
     }
 
 
-def _check_vcuts(rules: Rules, lines: list, box, copper: list, measurements: dict) -> None:
-    from shapely.geometry import LineString  # noqa: PLC0415
+def _check_vcuts(rules: Rules, lines: list, box, copper: list, measurements: dict, outline) -> None:
 
     horizontal, vertical = [], []
     for x0, y0, x1, y1 in lines:
@@ -501,18 +501,97 @@ def _check_vcuts(rules: Rules, lines: list, box, copper: list, measurements: dic
     rules.ok("vcut_count", f"{len(horizontal)} horizontal, {len(vertical)} vertical V-cuts",
              max(len(horizontal), len(vertical)), VCUT_MAX_PER_AXIS)
 
+    # A V-cut line crosses the whole panel. Where it has panel material on both sides (a tab,
+    # a rail, two boards side by side), the blade cuts the material: copper >= 0.4 mm.
+    # Where the line runs along a milled board edge (a routed gap on the other side), the
+    # blade only bevels that edge: the rule for a routed edge applies (>= 0.2 mm), with a
+    # warning below 0.4 mm.
     nearest = float("inf")
-    for pos, _, _ in horizontal:
-        d = _min_distance(copper, LineString([(box[0], pos), (box[2], pos)]))
-        nearest = min(nearest, d)
-        _copper_rule(rules, "horizontal", pos - box[1], d)
-    for pos, _, _ in vertical:
-        d = _min_distance(copper, LineString([(pos, box[1]), (pos, box[3])]))
-        nearest = min(nearest, d)
-        _copper_rule(rules, "vertical", pos - box[0], d)
+    along_edge = float("inf")
+    for name, cuts, lo, hi, origin in (("horizontal", horizontal, box[0], box[2], box[1]),
+                                       ("vertical", vertical, box[1], box[3], box[0])):
+        for pos, _, _ in cuts:
+            through, edge = _vcut_parts(outline, name == "horizontal", pos, lo, hi)
+            d = _min_distance(copper, through) if not through.is_empty else float("inf")
+            nearest = min(nearest, d)
+            _copper_rule(rules, name, pos - origin, d)
+            e = _min_distance(copper, edge) if not edge.is_empty else float("inf")
+            along_edge = min(along_edge, e)
+            _copper_edge_rule(rules, name, pos - origin, e)
     measurements["vcut_copper_mm"] = None if nearest == float("inf") else round(nearest, 4)
+    measurements["vcut_copper_along_milled_edge_mm"] = None if along_edge == float("inf") else round(along_edge, 4)
     if nearest >= VCUT_COPPER_WARN - TOL:
         rules.ok("vcut_copper", f"copper >= {nearest:.3f} mm from the V-cut lines", nearest, VCUT_COPPER_MIN)
+
+
+# Offset of the test lines on both sides of a V-cut, to find the panel material there.
+VCUT_SIDE_PROBE = 0.05
+
+
+def _vcut_parts(outline, horizontal: bool, pos: float, lo: float, hi: float):
+    """Split a V-cut line: parts with material on both sides, parts along a milled edge."""
+    from shapely.geometry import LineString, MultiLineString  # noqa: PLC0415
+
+    def line(a: float, b: float, offset: float = 0.0):
+        if horizontal:
+            return LineString([(a, pos + offset), (b, pos + offset)])
+        return LineString([(pos + offset, a), (pos + offset, b)])
+
+    def material(offset: float) -> list[tuple[float, float]]:
+        cut = line(lo - 1, hi + 1, offset).intersection(outline)
+        spans = []
+        for g in getattr(cut, "geoms", [cut]):
+            if g.is_empty or g.length <= 0:
+                continue
+            values = [c[0] if horizontal else c[1] for c in g.coords]
+            spans.append((min(values), max(values)))
+        return _merge(spans)
+
+    side_a, side_b = material(-VCUT_SIDE_PROBE), material(VCUT_SIDE_PROBE)
+    both = _intersect(side_a, side_b)
+    one = _subtract(_merge(side_a + side_b), both)
+    return (MultiLineString([line(a, b).coords for a, b in both]),
+            MultiLineString([line(a, b).coords for a, b in one]))
+
+
+def _merge(spans: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    out: list[list[float]] = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1] + TOL:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out]
+
+
+def _intersect(x: list, y: list) -> list[tuple[float, float]]:
+    return [(max(a, c), min(b, d)) for a, b in x for c, d in y if min(b, d) - max(a, c) > TOL]
+
+
+def _subtract(x: list, y: list) -> list[tuple[float, float]]:
+    out = []
+    for a, b in x:
+        start = a
+        for c, d in y:
+            if d <= start or c >= b:
+                continue
+            if c - start > TOL:
+                out.append((start, c))
+            start = max(start, d)
+        if b - start > TOL:
+            out.append((start, b))
+    return out
+
+
+def _copper_edge_rule(rules: Rules, name: str, pos: float, distance: float) -> None:
+    if distance < COPPER_EDGE_MIN - TOL:
+        rules.add("vcut_copper", "error", f"copper {distance:.3f} mm from the {name} V-cut at {pos:.2f} mm, "
+                  f"where it runs along a milled edge; JLCPCB needs >= {COPPER_EDGE_MIN} mm", distance,
+                  COPPER_EDGE_MIN)
+    elif distance < VCUT_COPPER_MIN - TOL:
+        rules.add("vcut_copper", "warning", f"copper {distance:.3f} mm from the {name} V-cut at {pos:.2f} mm, "
+                  f"where it runs along a milled edge (no tab there: the blade only bevels the edge); "
+                  f"JLCPCB asks >= {VCUT_COPPER_MIN} mm from a V-cut", distance, VCUT_COPPER_MIN)
 
 
 def _copper_rule(rules: Rules, name: str, pos: float, distance: float) -> None:
