@@ -9,7 +9,7 @@ and manufacturing outputs.
 ## Features
 
 - Ubuntu 26.04 LTS base
-- KiCad 10.0.8 (from the official KiCad PPA)
+- KiCad 10.0.9 (from the official KiCad PPA)
 - `kicad-fab`: one command makes all fabrication and release files of a KiCad
   project for JLCPCB (see [Fabrication pipeline](#fabrication-pipeline-kicad-fab))
 - KiKit for Gerber, panel and PCB fabrication outputs
@@ -247,7 +247,7 @@ jobs:
   fab:
     uses: slintak/kicad-builder/.github/workflows/board.yml@main
     with:
-      image: ghcr.io/slintak/kicad-builder:10.0.8   # optional
+      image: ghcr.io/slintak/kicad-builder:10.0.9   # optional
       directory: .                                  # optional, directory of the .kicad_pro
 ```
 
@@ -285,12 +285,12 @@ make test TAG=dev
 
 ## Versions
 
-The `latest` tag and the `10.0.8` tag contain these versions:
+The `latest` tag and the `10.0.9` tag contain these versions:
 
 | Tool | Version |
 | --- | --- |
 | Ubuntu | 26.04 LTS |
-| KiCad | 10.0.8 (PPA `kicad/kicad-10.0-releases`) |
+| KiCad | 10.0.9 (PPA `kicad/kicad-10.0-releases`) |
 | Python | 3.14 (Ubuntu package) |
 | kicad-fab | 1.0.7 (this repository) |
 | KiKit | 1.8.1 and later fixes from master, commit `2aa564ff6019560e18553b2c7d16c875fa417d63` |
@@ -308,8 +308,8 @@ The KiKit commit has fixes for KiCad 10 that are not in a KiKit release yet:
 * KiKit keeps KiCad 10 variants in generated panels.
 * Tab fillets on curved and finely segmented board outlines, and faster panels.
 
-Image tags: `latest` (from the main branch), `<KiCad version>` (for example `10.0.8`)
-and `<KiCad version>-<kicad-fab version>` (for example `10.0.8-1.0.7`, from the tag
+Image tags: `latest` (from the main branch), `<KiCad version>` (for example `10.0.9`)
+and `<KiCad version>-<kicad-fab version>` (for example `10.0.9-1.0.7`, from the tag
 `v1.0.7`). Use a version tag in CI if you want the same tools in every build.
 Each week, a CI job tries the newest KiCad 10 package and KiKit release and opens
 an issue if the tests fail.
@@ -323,7 +323,7 @@ Thus `pip install` works in your CI job without extra flags.
 
 ## Included tools
 
-* KiCad 10.0.8, with the symbol, footprint and 3D model libraries
+* KiCad 10.0.9, with the symbol, footprint and 3D model libraries
 * kicad-fab
 * KiKit
 * PcbDraw

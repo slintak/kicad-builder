@@ -2,7 +2,7 @@ FROM ubuntu:26.04
 
 # Versions. Change them here; the CI and the Makefile read them from this file.
 # KICAD_VERSION=latest installs the newest package of the KiCad 10 PPA (weekly CI job).
-ARG KICAD_VERSION=10.0.8
+ARG KICAD_VERSION=10.0.9
 # KiKit master after v1.8.1: fixes for KiCad 10 (SWIG iterators, variants in panels)
 # and for tab fillets on curved board outlines (2026-11-08).
 ARG KIKIT_REF=2aa564ff6019560e18553b2c7d16c875fa417d63
