@@ -170,6 +170,10 @@ ignore = []                      # panel check rules that only give a warning, f
 args = ["--quality", "high", "--background", "transparent", "-w", "1440", "-h", "1080"]
 ```
 
+The renders show all layers of the board, whatever is hidden in the PCB editor or was
+selected in the last plot. To use another KiCad appearance preset, add `"--preset", "<name>"`
+to `args`.
+
 Alt fields have one value per alternate, separated by commas. Use `-` for no value,
 for example `Alt LCSC = "C100006, -"`.
 
@@ -288,7 +292,7 @@ The `latest` tag and the `10.0.8` tag contain these versions:
 | Ubuntu | 26.04 LTS |
 | KiCad | 10.0.8 (PPA `kicad/kicad-10.0-releases`) |
 | Python | 3.14 (Ubuntu package) |
-| kicad-fab | 1.0.6 (this repository) |
+| kicad-fab | 1.0.7 (this repository) |
 | KiKit | 1.8.1 and later fixes from master, commit `2aa564ff6019560e18553b2c7d16c875fa417d63` |
 | PcbDraw | fork `slintak/PcbDraw`, commit `3dd07c63179172746e9f28facd8800814c2185a1` |
 | mistune | 2.0.5 |
@@ -305,8 +309,8 @@ The KiKit commit has fixes for KiCad 10 that are not in a KiKit release yet:
 * Tab fillets on curved and finely segmented board outlines, and faster panels.
 
 Image tags: `latest` (from the main branch), `<KiCad version>` (for example `10.0.8`)
-and `<KiCad version>-<kicad-fab version>` (for example `10.0.8-1.0.6`, from the tag
-`v1.0.6`). Use a version tag in CI if you want the same tools in every build.
+and `<KiCad version>-<kicad-fab version>` (for example `10.0.8-1.0.7`, from the tag
+`v1.0.7`). Use a version tag in CI if you want the same tools in every build.
 Each week, a CI job tries the newest KiCad 10 package and KiKit release and opens
 an issue if the tests fail.
 

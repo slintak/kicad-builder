@@ -7,6 +7,7 @@ import lzma
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from .findings import ERROR, Findings
@@ -162,10 +163,38 @@ def step(pcb: Path, out_xz: Path) -> Path:
     return out_xz
 
 
+def _render_copy(pcb: Path, folder: Path) -> Path:
+    """Copy the board and its project without the .kicad_prl, so that all layers are visible.
+
+    The names stay the same for the text variables (${PROJECTNAME}, ${FILENAME}). The 3D
+    model paths are made absolute, because the copy has another project directory.
+    """
+    text = pcb.read_text(encoding="utf-8")
+    project_dir = pcb.resolve().parent.as_posix()
+    for variable in ("${KIPRJMOD}", "$(KIPRJMOD)"):
+        text = text.replace(variable, project_dir)
+    copy = folder / pcb.name
+    copy.write_text(text, encoding="utf-8")
+    project = pcb.with_suffix(".kicad_pro")
+    if project.is_file():
+        shutil.copyfile(project, folder / project.name)
+    return copy
+
+
 def render(pcb: Path, out: Path, args: list[str], side: str = "top", rotate: str | None = None) -> Path:
+    """Render the board with all its layers.
+
+    Without --preset, kicad-cli draws only the layers that were selected in the last plot,
+    so the copper can be missing. The preset follow_pcb_editor draws the layers that are
+    visible in the PCB editor. That is all of them, because the copy has no .kicad_prl.
+    """
+    out = out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["kicad-cli", "pcb", "render", *args, "--side", side]
+    if not any(str(arg).split("=")[0] == "--preset" for arg in args):
+        cmd += ["--preset", "follow_pcb_editor"]
     if rotate:
         cmd += ["--rotate", rotate]
-    run(cmd + ["-o", out, pcb])
+    with tempfile.TemporaryDirectory(prefix="kicad-fab-render-") as folder:
+        run(cmd + ["-o", out, _render_copy(pcb, Path(folder))])
     return out
